@@ -1,68 +1,43 @@
-#!/usr/bin/env python
-
-import rospy
-from sensor_msgs.msg import Joy
-from std_msgs.msg import Header
-##
+#!/usr/bin/env python3
+"""Publish SpaceMouse XYZ and roll/pitch/yaw as sensor_msgs/Joy."""
+import sys
+sys.path.append('/opt/python')
 import pyspacemouse as psm
+import rclpy
+from rclpy.node import Node
+from sensor_msgs.msg import Joy
 
 
-"""
-node: spasemouse_joy
+class SpaceMouse(Node):
+    def __init__(self):
+        super().__init__('spacemouse_joy')
+        rate = self.declare_parameter('rate', 2000).value
+        depth = self.declare_parameter('queue_size', 1).value
+        if rate <= 0 or depth < 1:
+            raise ValueError('rate and queue_size must be positive')
+        self.pub = self.create_publisher(Joy, 'sp_joy', depth)
+        self.device = psm.open(callback=self.callback)
+        self.timer = self.create_timer(1.0 / rate, self.poll)
 
-Subscribed Topics:
-  none
-
-Published Topics:
-  sp_joy (sensor_msgs/Joy) | Outputs the joystick state.
-
-Parameters:
-  ~rate (int, default: 2000)
-  ~queue_size (int, default: 1)
-
-TODO:
-  deadzone
-  autorepeat_rate
-
-NOTE:
-Right-Handed / Uppper:Z-axis, Front:X-axis
-
-sensor_msgs/Joy
-  axes [linear_x, linear_y, linear_z, rotate_x, rotate_y, rotate_z]
-  buttons [left_button, right_button]
-
-INSTALL:
- pip install pyspacemouse
- sudo apt install libhidapi-dev
- sudo chmod a+rw /dev/hidraw* ## may exist smarter method see https://github.com/JakubAndrysek/PySpaceMouse
-
-"""
-
-class SpaceMouse(object):
-    def __init__(self, qsize=1, topic='sp_joy'):
-        self.pub = rospy.Publisher(topic, Joy, queue_size=qsize)
-        self.smdev = psm.open(dof_callback=self.callback)
-
-    def callback_btn(self, data, btn):
-        self.callback(data)
+    def poll(self):
+        self.device.read()
 
     def callback(self, data):
-        msg = Joy(header=Header(stamp=rospy.get_rostime()),
-                  axes = (data.x,data.y,data.z,data.roll,data.pitch,data.yaw),
-                  buttons = data.buttons)
+        msg = Joy()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.axes = list(map(float, (data.x, data.y, data.z, data.roll, data.pitch, data.yaw)))
+        msg.buttons = list(map(int, data.buttons))
         self.pub.publish(msg)
 
-    def main(self, rate_val):
-        self.rate = rospy.Rate(rate_val)
-        while not rospy.is_shutdown():
-            self.smdev.read()
-            self.rate.sleep()
 
 if __name__ == '__main__':
-    rospy.init_node('spacemouse_joy', anonymous=False)
-    rate_val = rospy.get_param('~rate', 2000)
-    qsize = rospy.get_param('~queue_size', 1)
-    #
-    sm = SpaceMouse(qsize=qsize, topic='sp_joy')
-    #
-    sm.main(rate_val)
+    rclpy.init()
+    node = SpaceMouse()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.device.close()
+        node.destroy_node()
+        rclpy.try_shutdown()

@@ -1,3 +1,3 @@
 #!/bin/bash
 
-docker exec -it robomanip bash
+docker exec -it robomanip_jazzy bash

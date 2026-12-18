@@ -13,7 +13,9 @@
 # ---
 
 # %%
-import rospy
+import sys
+sys.path.append('/opt/python')
+from irsl_manip_libs.joy import JoyListener
 from sensor_msgs.msg import Joy, CompressedImage
 #
 from threading import Lock
@@ -52,23 +54,21 @@ class JoyParser(object):
     AXIS1_Z = 5
     def __init__(self, **kwargs):
         self.lock = Lock()
-        self.initializeROS(**kwargs)
         self.initialSettings()
         self.prev_buttons = None
         self.prev_axes = None
         self.prev_tm = None
         self.msg = None
+        self.initializeROS(**kwargs)
     ##
     def initializeROS(self, **kwargs):
-        rospy.init_node('testjoy', **kwargs)
-        self.sub = rospy.Subscriber('/webjoy', Joy,
-                                    callback=self.callback_joy, queue_size=1)
+        self.listener = JoyListener('/webjoy', self.callback_joy)
     ##
     def initialSettings(self):
         pass
     ##
     def callback_motion(self):
-        # rospy.loginfo(f'cb: {self}')
+        # self.listener.node.get_logger().info(f'cb: {self}')
         pass
     ##
     def callback_joy(self, msg):
@@ -88,18 +88,18 @@ class JoyCoords(JoyParser):
         self.JoyDisplay = True
     ##
     def callback_motion_diff(self):
-        ## rospy.loginfo(f'cb: JoyCoordsDiff: {self}')
+        ## self.listener.node.get_logger().info(f'cb: JoyCoordsDiff: {self}')
         diff = [ c - p for  p, c in zip(self.prev_axes, self.msg.axes) ]
         self.trans = fv(diff[JoyParser.AXIS0_X], diff[JoyParser.AXIS0_Y], diff[JoyParser.AXIS0_Z])
         self.rpy   = fv(diff[JoyParser.AXIS1_X], diff[JoyParser.AXIS1_Y], diff[JoyParser.AXIS1_Z])
-        ## rospy.loginfo(f'sub: {self.trans} {self.rpy}')
+        ## self.listener.node.get_logger().info(f'sub: {self.trans} {self.rpy}')
     ##
     def callback_motion(self):
-        ## rospy.loginfo(f'cb: JoyCoords: {self}')
+        ## self.listener.node.get_logger().info(f'cb: JoyCoords: {self}')
         diff = self.msg.axes
         self.trans = fv(diff[JoyParser.AXIS0_X], diff[JoyParser.AXIS0_Y], diff[JoyParser.AXIS0_Z])
         self.rpy   = fv(diff[JoyParser.AXIS1_X], diff[JoyParser.AXIS1_Y], diff[JoyParser.AXIS1_Z])
-        ## rospy.loginfo(f'sub: {self.trans} {self.rpy}')
+        ## self.listener.node.get_logger().info(f'sub: {self.trans} {self.rpy}')
 # %%
 class JoyDisplayCoords(JoyCoords):
     def __init__(self, **kwargs):
@@ -112,13 +112,13 @@ class JoyDisplayCoords(JoyCoords):
         self.__enable = True
     ##
     def callback_motion(self):
-        ## rospy.loginfo(f'cb: JoyDisplayCoords: {self}')
+        ## self.listener.node.get_logger().info(f'cb: JoyDisplayCoords: {self}')
         if self.edge[JoyParser.BTN0] > 0:
             self.di_cds.newcoords(coordinates())
             return
         super().callback_motion()
         if self.__enable:
-            ## rospy.loginfo(f'main: {self.trans} {self.rpy}')
+            ## self.listener.node.get_logger().info(f'main: {self.trans} {self.rpy}')
             cds = coordinates(self.trans*self.scale_trans, self.rpy*self.scale_rot)
             self.di_cds.transform(cds)
     ##
@@ -137,7 +137,7 @@ class JoyCameraCoords(JoyDisplayCoords):
         ## TODO: eye -> eye_reset(draw eye), all_reset, z_length
     ##
     def callback_motion(self):
-        ## rospy.loginfo(f'cb: JoyDisplayCoords: {self}')
+        ## self.listener.node.get_logger().info(f'cb: JoyDisplayCoords: {self}')
         if self.msg.buttons[JoyParser.TGL_1] == 0:
             self.enableCoords(True)
             self.enableCamera(False)
@@ -150,7 +150,7 @@ class JoyCameraCoords(JoyDisplayCoords):
             return
         super().callback_motion()
         if self.__enable:
-            ## rospy.loginfo(f'main: {self.trans} {self.rpy}')
+            ## self.listener.node.get_logger().info(f'main: {self.trans} {self.rpy}')
             ## TODO: move eye and rotate around eye
             cds = coordinates(self.trans*self.scale_cam_trans, self.rpy*self.scale_cam_rot)
             self.cam_coords.transform(cds)
@@ -166,7 +166,7 @@ class JoyCameraCoords(JoyDisplayCoords):
 class Main(object):
     def __init__(self, joyClass=JoyCameraCoords, height=480, **kwargs):
         self.joy = joyClass(**kwargs)
-        self.pub = rospy.Publisher('/image_joy_camera0/image_raw/compressed', CompressedImage, queue_size=1)
+        self.pub = self.joy.listener.node.create_publisher(CompressedImage, '/image_joy_camera0/image_raw/compressed', 1)
         self.jbar = cnoid.JupyterPlugin.JupyterBar.instance()
         self.height = height
         try:
@@ -184,11 +184,12 @@ class Main(object):
     def process(self):
         img = self.joy.di.getImage(True)
         sh = img.shape
-        ## rospy.loginfo(f'sz: {(sh, (480, int(480*sh[1]/sh[0])))}')
+        ## self.listener.node.get_logger().info(f'sz: {(sh, (480, int(480*sh[1]/sh[0])))}')
         rs_img = cv2.resize(img, (int(self.height*sh[1]/sh[0]), self.height))
         ret, buf = cv2.imencode('.jpeg', rs_img)
         if ret:
             msg = CompressedImage()
+            msg.header.stamp = self.joy.listener.node.get_clock().now().to_msg()
             msg.format = 'jpeg'
             msg.data = buf.tobytes()
             self.pub.publish(msg)

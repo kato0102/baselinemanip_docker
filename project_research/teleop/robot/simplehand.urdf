@@ -1,38 +1,5 @@
 <?xml version="1.0"?>
 <robot name="divided_robot" xmlns:xi="http://www.w3.org/2001/Xinclude" xmlns:gazebo="http://playerstage.sourceforge.net/gazebo/xmlschema/#gz" xmlns:model="http://playerstage.sourceforge.net/gazebo/xmlschema/#model" xmlns:sensor="http://playerstage.sourceforge.net/gazebo/xmlschema/#sensor" xmlns:body="http://playerstage.sourceforge.net/gazebo/xmlschema/#body" xmlns:geom="http://playerstage.sourceforge.net/gazebo/xmlschema/#geom" xmlns:joint="http://playerstage.sourceforge.net/gazebo/xmlschema/#joint" xmlns:interface="http://playerstage.sourceforge.net/gazebo/xmlschema/#interface" xmlns:rendering="http://playerstage.sourceforge.net/gazebo/xmlschema/#rendering" xmlns:renderable="http://playerstage.sourceforge.net/gazebo/xmlschema/#renderable" xmlns:controller="http://playerstage.sourceforge.net/gazebo/xmlschema/#controller" xmlns:physics="http://playerstage.sourceforge.net/gazebo/xmlschema/#physics" xmlns:xacro="http://www.ros.org/wiki/xacro">
- <xacro:macro name="gz_trans_pos" params="joint_name">
-  <transmission name="${joint_name}_trans">
-   <type>transmission_interface/SimpleTransmission</type>
-   <joint name="${joint_name}">
-    <hardwareInterface>hardware_interface/PositionJointInterface</hardwareInterface>
-   </joint>
-   <actuator name="${joint_name}_motor">
-    <hardwareInterface>hardware_interface/PositionJointInterface</hardwareInterface>
-   </actuator>
-  </transmission>
- </xacro:macro>
- <xacro:macro name="gz_trans_vel" params="joint_name">
-  <transmission name="${joint_name}_trans">
-   <type>transmission_interface/SimpleTransmission</type>
-   <joint name="${joint_name}">
-    <hardwareInterface>hardware_interface/VelocityJointInterface</hardwareInterface>
-   </joint>
-   <actuator name="${joint_name}_motor">
-    <hardwareInterface>hardware_interface/VelocityJointInterface</hardwareInterface>
-   </actuator>
-  </transmission>
- </xacro:macro>
- <xacro:macro name="gz_trans_eff" params="joint_name">
-  <transmission name="${joint_name}_trans">
-   <type>transmission_interface/SimpleTransmission</type>
-   <joint name="${joint_name}">
-    <hardwareInterface>hardware_interface/EffortJointInterface</hardwareInterface>
-   </joint>
-   <actuator name="${joint_name}_motor">
-    <hardwareInterface>hardware_interface/EffortJointInterface</hardwareInterface>
-   </actuator>
-  </transmission>
- </xacro:macro>
  <link name="Root">
   <visual>
    <geometry>
@@ -157,7 +124,6 @@
   <axis xyz="0.000000000000e+00 0.000000000000e+00 1.000000000000e+00" />
   <limit lower="-3.1415926535897931" upper="3.1415926535897931" velocity="1.7976931348623157e+308" effort="1.7976931348623157e+308" />
  </joint>
- <xacro:gz_trans_pos joint_name="LINK_0" />
  <link name="XL-430_266_5">
   <visual>
    <geometry>
@@ -213,7 +179,6 @@
   <axis xyz="0.000000000000e+00 0.000000000000e+00 1.000000000000e+00" />
   <limit lower="-3.1415926535897931" upper="3.1415926535897931" velocity="1.7976931348623157e+308" effort="1.7976931348623157e+308" />
  </joint>
- <xacro:gz_trans_pos joint_name="LINK_1" />
  <link name="block_2_4_7280_16">
   <visual>
    <origin xyz="4.000000000000e-03 1.200000000000e-02 4.800000000000e-03" rpy="5.421010862432e-20 -0.000000000000e+00 5.293955920344e-23" />
@@ -449,7 +414,6 @@
   <axis xyz="-0.000000000000e+00 -0.000000000000e+00 -1.000000000000e+00" />
   <limit lower="-3.1415926535897931" upper="3.1415926535897931" velocity="1.7976931348623157e+308" effort="1.7976931348623157e+308" />
  </joint>
- <xacro:gz_trans_pos joint_name="LINK_2" />
  <link name="Frame_Long_Socket_7280_14">
   <visual>
    <geometry>
@@ -828,7 +792,6 @@
   <axis xyz="0.000000000000e+00 0.000000000000e+00 1.000000000000e+00" />
   <limit lower="-3.1415926535897931" upper="3.1415926535897931" velocity="1.7976931348623157e+308" effort="1.7976931348623157e+308" />
  </joint>
- <xacro:gz_trans_pos joint_name="LINK_3" />
  <link name="XL-430_7280_44">
   <visual>
    <geometry>
@@ -884,7 +847,6 @@
   <axis xyz="0.000000000000e+00 0.000000000000e+00 1.000000000000e+00" />
   <limit lower="-3.1415926535897931" upper="3.1415926535897931" velocity="1.7976931348623157e+308" effort="1.7976931348623157e+308" />
  </joint>
- <xacro:gz_trans_pos joint_name="LINK_4" />
  <link name="plate_2_10_266_23">
   <visual>
    <origin xyz="-4.000000000000e-03 -3.600000000000e-02 1.600000000000e-03" rpy="0.000000000000e+00 -2.118099356019e-22 -2.117582368137e-22" />
@@ -992,7 +954,6 @@
   <axis xyz="0.000000000000e+00 0.000000000000e+00 1.000000000000e+00" />
   <limit lower="-3.1415926535897931" upper="3.1415926535897931" velocity="1.7976931348623157e+308" effort="1.7976931348623157e+308" />
  </joint>
- <xacro:gz_trans_pos joint_name="LINK_5" />
  <link name="XL-430_266_27">
   <visual>
    <geometry>
@@ -1039,7 +1000,6 @@
   <axis xyz="0.000000000000e+00 0.000000000000e+00 1.000000000000e+00" />
   <limit lower="-3.1415926535897931" upper="3.1415926535897931" velocity="1.7976931348623157e+308" effort="1.7976931348623157e+308" />
  </joint>
- <xacro:gz_trans_pos joint_name="LINK_6" />
  <link name="USB-camera-mountor_266_26">
   <visual>
    <geometry>
@@ -1264,5 +1224,22 @@
   <child link="block_2_4_7280_42" />
   <origin xyz="-5.610762731295e-18 9.537590986083e-19 9.600000000000e-03" rpy="2.220210312166e-16 4.439884893918e-16 3.330673309040e-16" />
  </joint>
+ <ros2_control name="SimpleHandMock" type="system">
+  <hardware><plugin>mock_components/GenericSystem</plugin></hardware>
+  <xacro:macro name="mock_joint" params="name">
+   <joint name="${name}">
+    <command_interface name="position"/>
+    <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+    <state_interface name="velocity"/>
+   </joint>
+  </xacro:macro>
+  <xacro:mock_joint name="LINK_0"/>
+  <xacro:mock_joint name="LINK_1"/>
+  <xacro:mock_joint name="LINK_2"/>
+  <xacro:mock_joint name="LINK_3"/>
+  <xacro:mock_joint name="LINK_4"/>
+  <xacro:mock_joint name="LINK_5"/>
+  <xacro:mock_joint name="LINK_6"/>
+ </ros2_control>
 </robot>
 

@@ -1,3 +1,4 @@
-export ROS_MASTER_URI=http://localhost:11311
-export ROS_IP=localhost
-export ROS_HOSTNAME=$ROS_IP
+# Source in the system Python shell only.
+source /opt/ros/jazzy/setup.bash
+source /choreonoid_ws/install/setup.bash
+export PYTHONPATH="/opt/python:${PYTHONPATH:-}"

@@ -17,12 +17,11 @@ exec(open('/choreonoid_ws/install/share/irsl_choreonoid/sample/irsl_import.py').
 
 # %%
 # import os
-# os.environ['ROS_MASTER_URI'] = 'http://yyy.yyy.yyy.yyy:11311'
-# os.environ['ROS_IP'] = 'xxx.xxx.xxx.xxx'
-# os.environ['ROS_HOSTNAME'] = 'xxx.xxx.xxx.xxx'
 
 # %%
-import rospy
+import sys
+sys.path.append('/opt/python')
+from irsl_manip_libs.joy import JoyListener
 from IPython.display import display
 import ipywidgets as widgets
 from threading import Lock
@@ -45,6 +44,7 @@ class JoyControl(object):
         self.verbose = False
         self.robot = robot
         self.ri = ri
+        self.send_interval = send_interval
         if self.robot is not None:
             self.ax.newcoords(self.robot.arm.endEffector)
     #
@@ -59,7 +59,7 @@ class JoyControl(object):
     def locked_process(self, msg):
         if self.verbose:
             out.append_stdout(f'out: {msg}\n')
-            rospy.loginfo(f'info: {msg}') ## see /rosout
+            self.listener.node.get_logger().info(f'info: {msg}') ## see /rosout
         pos = fv(msg.axes[1], -msg.axes[0], msg.axes[2])
         rpy = fv(msg.axes[3],  msg.axes[4], msg.axes[5])
         pos *= self.sclp
@@ -74,13 +74,11 @@ class JoyControl(object):
     def IK(self, cds):
         if self.robot is not None:
             res = self.robot.arm.inverseKinematics(cds)
-            if self.ri is not None:
-                self.ri.sendAngleVector(self.robot.angleVector(), tm=send_interval)
+            if res and self.ri is not None:
+                self.ri.sendAngleVector(self.robot.angleVector(), tm=self.send_interval)
     #
     def main(self):
-        rospy.init_node('testjoy', anonymous=False)
-        self.sub = rospy.Subscriber('sp_joy', Joy,
-                                    callback=self.callback_msg, queue_size=1)
+        self.listener = JoyListener('sp_joy', self.callback_msg)
 
 # %%
 robot = RobotModel.loadModelItem('camera_hand.body')

@@ -1,0 +1,5 @@
+*
+!Dockerfile
+!irsl_manip_libs/
+!irsl_manip_libs/*.py
+**/__pycache__

@@ -9,23 +9,26 @@ robot_model:
 
 joint_groups:
   -
-    name: default
-    topic: /divided_robot/trajectory_controller/command
+    name: arm
+    topic: /divided_robot/trajectory_controller/follow_joint_trajectory
     # type: 'action' or 'command'
-    type: command
+    type: action
     joint_names: ['LINK_0', 'LINK_1', 'LINK_2', 'LINK_3', 'LINK_4', 'LINK_5']
   -
-    name: default
-    topic: /divided_robot/gripper_controller/command
+    name: gripper
+    topic: /divided_robot/gripper_controller/follow_joint_trajectory
     # type: 'action' or 'command'
-    type: command
+    type: action
     joint_names: ['LINK_6']
+  - name: default
+    type: combined
+    groups: [arm, gripper]
 devices:
   -
     topic: /divided_robot/joint_states
     class: JointState
     name: joint_state
   -
-    topic: /divided_robot/trajectory_controller/state
+    topic: /divided_robot/trajectory_controller/controller_state
     class: JointTrajectoryState
     name: joint_trajectory_state

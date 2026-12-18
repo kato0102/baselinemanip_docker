@@ -1,101 +1,90 @@
-import rospy
-import io
-from threading import Lock
+"""ROS 2 CDR relay. Only import in the ROS process."""
+import os
+import signal
+from pathlib import Path
 
-from .irsl_iceoryx2 import SubIce
-from .irsl_iceoryx2 import PubIce
+import rclpy
+from rclpy.executors import ExternalShutdownException
+from rclpy.signals import SignalHandlerOptions
+from rclpy.qos import QoSProfile, ReliabilityPolicy
+from rclpy.serialization import deserialize_message, serialize_message
 
-## toROS
-class relayToROS(SubIce):
-    def __init__(self, ice_name, topic_name, msg_class):
-        super().__init__(ice_name)
-        self.topic_name = topic_name
-        self.msg_class  = msg_class
-        self.queue_size = 1
-        self.lock = Lock()
-    #
-    def _getLastMsg(self): ## non blocking receiving data
-        buf = self.getLastData()
-        if buf is None:
-            return
-        msg = msg_class()
-        msg.deserialize(buf)
-        self.pub.publish(msg)
-    #
-    def _getAllMsg(self):
-        while self.has_samples():
-            buf = self.getData()
-            if buf is None:
-                return
-            msg = msg_class()
-            msg.deserialize(buf)
-            self.pub.publish(msg)
-    #
-    def timer_callback(self, event):
-        self.getLastMsg()
-    #
-    def main(self, nodename='submessage', **kwargs):
-        try:
-            rospy.get_rostime()
-        except:
-            rospy.init_node(nodename, **kwargs)
-        ##
-        self.pub = rospy.Publisher(self.topic_name, self.msg_class,
-                                   queue_size = self.queue_size)
-        self.timer = rospy.Timer(rospy.Duration(0.0004), self.timer_callback)
+from .irsl_iceoryx2 import PubIce, SubIce
+
 
 class sendToROS(PubIce):
     def __init__(self, ice_name, msg_class):
-        super.__init__(ice_name)
+        super().__init__(ice_name)
         self.msg_class = msg_class
 
     def sendMsg(self, msg):
-        ## type check
-        buf = io.BytesIO()
-        msg.serialize(buf)
-        self.sendData(buf)
+        self.sendData(serialize_message(msg))
 
-## fromROS
-class relayFromROS(PubIce):
-    def __init__(self, ice_name, topic_name, msg_class, queue_size=1):
-        super().__init__(ice_name)
-        self.topic_name = topic_name
-        self.msg_class = msg_class
-        self.queue_size = queue_size
-        self.lock = Lock()
-    #
-    def handle_msg(self, msg):
-        with self.lock:
-            buf = io.BytesIO()
-            msg.serialize(buf)
-            self.sendData(buf)
-            return msg
-    #
-    def main(self, nodename='submessage', **kwargs):
-        try:
-            rospy.get_rostime()
-        except:
-            rospy.init_node(nodename, **kwargs)
-        ##
-        self.sub = rospy.Subscriber(self.topic_name, self.msg_class,
-                                    callback = self.handle_msg,
-                                    queue_size = self.queue_size)
 
 class recvFromROS(SubIce):
     def __init__(self, ice_name, msg_class):
         super().__init__(ice_name)
         self.msg_class = msg_class
 
+    def _decode(self, buf):
+        if buf is not None:
+            return deserialize_message(buf.getvalue(), self.msg_class)
+
     def getMsg(self):
-        buf = self.getData()
-        if buf is None:
-            return None
-        msg = self.msg_class()
-        return msg.deserialize(buf.getvalue())
+        return self._decode(self.getData())
 
     def getLastMsg(self):
-        buf = self.getLastData()
-        if buf is None:
-            return None
-        msg = self.msg_class()
-        return msg.deserialize(buf.getvalue())
+        return self._decode(self.getLastData())
+
+
+class PublisherRelay:
+    def attach(self, node):
+        self.pub = node.create_publisher(self.msg_class, self.topic_name, 1)
+        self.timer = node.create_timer(node.get_parameter('poll_period').value, self.publish)
+
+    def publish(self):
+        msg = self.getLastMsg()
+        if msg is not None:
+            self.pub.publish(msg)
+
+
+class SubscriberRelay:
+    def attach(self, node):
+        # BEST_EFFORT subscribers also accept RELIABLE publishers.
+        qos = QoSProfile(depth=self.queue_size, reliability=ReliabilityPolicy.BEST_EFFORT)
+        self.sub = node.create_subscription(self.msg_class, self.topic_name, self.sendMsg, qos)
+
+
+class relayToROS(PublisherRelay, recvFromROS):
+    def __init__(self, ice_name, topic_name, msg_class):
+        super().__init__(ice_name, msg_class)
+        self.topic_name = topic_name
+
+
+class relayFromROS(SubscriberRelay, sendToROS):
+    def __init__(self, ice_name, topic_name, msg_class, queue_size=1):
+        super().__init__(ice_name, msg_class)
+        self.topic_name = topic_name
+        self.queue_size = queue_size
+
+
+def spin_relays(name, create_relays):
+    # Stop spinning before invalidating the context, even on SIGTERM.
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    node = rclpy.create_node(name)
+    try:
+        node.declare_parameter('poll_period', 0.0004)
+        relays = create_relays()
+        for relay in relays:
+            relay.attach(node)
+        node.get_logger().info('Iceoryx2 relays ready')
+        if os.getenv('IRSL_RELAY_READY'):
+            Path(os.environ['IRSL_RELAY_READY']).touch()
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()

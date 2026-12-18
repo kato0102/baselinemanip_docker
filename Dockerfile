@@ -1,4 +1,7 @@
-FROM repo.irsl.eiiris.tut.ac.jp/irsl_system:24.04_one
+FROM repo.irsl.eiiris.tut.ac.jp/irsl_system:24.04_jazzy AS ros
+SHELL ["/bin/bash", "-eo", "pipefail", "-c"]
+RUN python3 -m pip install --target /opt/python iceoryx2==0.7.0
+FROM ros AS learning
 
 ARG TORCH_VER=2.9
 ###
@@ -20,13 +23,11 @@ if [ -e /irsl_venv/bin/activate ]; then
    source /irsl_venv/bin/activate
 fi
 
-## iceoryx2 -> /opt/python
-mkdir -p /opt/python
-pip install --target /opt/python iceoryx2==0.7.0
+
 
 #
 if [ ${TORCH_VER} == '2.9' ]; then
-    pip install --break-system-packages torch==2.9.0 torchvision torchcodec==0.8
+    pip install --break-system-packages torch==2.9.0 torchvision==0.24.0 torchcodec==0.8
 elif [ ${TORCH_VER} == '2.8' ]; then
     pip install --break-system-packages torch==2.8.0 torchvision==0.23.0 torchaudio==2.8.0 torchcodec==0.6 --index-url https://download.pytorch.org/whl/cu128
 elif [ ${TORCH_VER} == '2.7' ]; then
@@ -37,8 +38,7 @@ else
 fi
 EOF
 
-## copy local library
-COPY irsl_manip_libs /opt/python/irsl_manip_libs
+
 
 RUN source /irsl_venv/bin/activate && \
     cd /RoboManipBaselines && \
@@ -52,7 +52,7 @@ RUN source /irsl_venv/bin/activate && \
 ## SARNN
 RUN source /irsl_venv/bin/activate && \
     cd /RoboManipBaselines && \
-    pip install -e .[sarnn] && \ 
+    pip install -e .[sarnn] && \
     cd third_party/eipl && \
     pip install -e .
 
@@ -132,3 +132,6 @@ index 6f15a45..fc5c9fc 100644
          self.save_current_ckpt("last")
 _DOC_
 EOF
+
+RUN /usr/bin/python3 -m pip install --target /opt/python --no-deps pyspacemouse==2.2.0 hidapi
+COPY irsl_manip_libs /opt/python/irsl_manip_libs
